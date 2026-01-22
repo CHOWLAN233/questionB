@@ -1,0 +1,304 @@
+\documentclass[UTF8]{ctexart}
+
+% --- 导言区 ---
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{hyperref} % 生成目录链接
+\geometry{a4paper, scale=0.8}
+
+% --- 文档信息 ---
+\title{MCM/ICM Problem B: Model Solution}
+\author{Team Number: XXXXX}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+% 生成自动目录 (可选，帮你理清结构)
+\tableofcontents
+\newpage
+
+% ==========================================
+% 1. Introduction
+% ==========================================
+\section{Introduction (引言)}
+
+\subsection{Background \& Motivation}
+(在此处撰写背景与动机：光伏功率波动对电网调度的影响...)
+
+\subsection{Restatement of the Problem}
+(在此处重述问题：把题目 1-4 问逐条复述成可执行任务...)
+
+\subsection{Our Workflow}
+(在此处插入流程图：数据 -> 特性分析 -> 历史功率预测 -> NWP融合 -> ... )
+
+% ==========================================
+% 2. Data Description & Compliance
+% ==========================================
+\section{Data Description \& Compliance (数据描述)}
+
+\subsection{Public Dataset Source \& Link}
+(必须给出公开链接来源...)
+
+\subsection{Dataset Specification Table}
+(在此处插入数据规格表：装机容量、分辨率、起止时间...)
+
+\subsection{Data Preprocessing}
+(在此处描述预处理：对齐时间戳、缺失值处理、归一化...)
+
+% ==========================================
+% 3. Notations & Definitions
+% ==========================================
+\section{Notations \& Definitions (符号说明)}
+
+为了使模型的表述更加清晰，本节将对文中通用的主要符号及评价指标进行统一定义。所有符号均遵循题目及附件 1 的规范。
+
+\subsection{Nomenclature (主要符号表)}
+Table \ref{tab:notations} 列出了本文使用的主要物理变量与数学符号。
+
+\begin{table}[htbp]
+    \centering
+    \caption{符号说明表}
+    \label{tab:notations}
+    \begin{tabular}{clc}
+        \toprule
+        \textbf{Symbol} & \textbf{Definition} & \textbf{Unit} \\
+        \midrule
+        \multicolumn{3}{l}{\textit{Physical Variables}} \\
+        $P_{real}$ ($P_{P_i}$) & 光伏电站实际发电功率 (Actual Power) & MW \\
+        $P_{pred}$ ($P_{M_i}$) & 模型预测发电功率 (Predicted Power) & MW \\
+        $C_i$ & 开机/装机容量 (Installed Capacity) & MW \\
+        $G$ & 太阳总辐照度 (Global Irradiance) & $W/m^2$ \\
+        $T$ & 环境温度 (Ambient Temperature) & $^\circ C$ \\
+        $NWP$ & 数值天气预报数据 (Numerical Weather Prediction) & - \\
+        \midrule
+        \multicolumn{3}{l}{\textit{Model Parameters}} \\
+        $t$ & 时间索引 (Time Index, $\Delta t = 15$ min) & - \\
+        $n$ & 样本总数 (Number of Samples) & - \\
+        $N$ & 滚动预测的时间窗口大小 & Days \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Evaluation Metrics (评价指标定义)}
+根据题目附件 1 的要求，我们采用以下四项指标评估模型的预测精度。
+\textbf{注意}：根据题目规定，所有误差指标\textbf{仅针对白昼时段}（即实际功率 $P_{real} > 0$ 的时段）进行统计计算，剔除夜间零值数据的影响。
+
+\begin{enumerate}
+    \item \textbf{均方根误差 (RMSE, $E_{rmse}$)}:
+    反映预测值与真实值的离散程度（归一化后）：
+    \begin{equation}
+        E_{rmse} = \sqrt{\frac{1}{n}\sum_{i=1}^{n}\left(\frac{P_{P_i} - P_{M_i}}{C_i}\right)^2}
+    \end{equation}
+
+    \item \textbf{平均绝对误差 (MAE, $E_{mae}$)}:
+    反映预测值的平均偏差水平：
+    \begin{equation}
+        E_{mae} = \frac{1}{n}\sum_{i=1}^{n}\left| \frac{P_{P_i} - P_{M_i}}{C_i} \right|
+    \end{equation}
+
+    \item \textbf{准确率 (Accuracy, $C_R$)}:
+    本题的核心考核指标，由 RMSE 导出：
+    \begin{equation}
+        C_R = (1 - E_{rmse}) \times 100\%
+    \end{equation}
+
+    \item \textbf{相关系数 (Correlation Coefficient, $r$)}:
+    衡量预测曲线与实际曲线的趋势一致性：
+    \begin{equation}
+        r = \frac{\sum_{i=1}^{n}(P_{P_i} - \overline{P}_{P})(P_{M_i} - \overline{P}_{M})}{\sqrt{\sum_{i=1}^{n}(P_{P_i} - \overline{P}_{P})^2 \sum_{i=1}^{n}(P_{M_i} - \overline{P}_{M})^2}}
+    \end{equation}
+\end{enumerate}
+
+其中，$P_{P_i}$ 为 $i$ 时刻的实际功率，$P_{M_i}$ 为 $i$ 时刻的预测功率，$C_i$ 为当且的开机容量（在本题中视为常数 $P_{rated}$）。
+
+% ==========================================
+% 4. Module I: Analysis Based on Historical Power
+% ==========================================
+\section{Module I: 基于历史功率的发电特性分析 (对应问题1)}
+
+\subsection{Theoretical Available Power}
+(用太阳辐射/几何理论构造“理论可发功率/清空功率”基线...)
+
+\subsection{Long-term Seasonality}
+(季节性分析：月/季节尺度的辐照与功率变化...)
+
+\subsection{Short-term Intraday Variability}
+(日内波动：日曲线形状、峰值时间、爬坡速率...)
+
+\subsection{Deviation Analysis}
+(实际功率 vs 理论可发功率偏差...)
+
+\subsection{Key Findings}
+(用图表总结“电站发电特性标签”...)
+
+% ==========================================
+% 5. Model II: Prediction Based on Historical Data
+% ==========================================
+\section{Model II: 仅基于历史功率的日前预测模型 (对应问题2)}
+
+% --- 5.1 ---
+\subsection{Problem Formulation (问题建立)}
+\textbf{输入}：历史功率时间序列数据。\\
+\textbf{输出}：未来 24 小时的功率预测（15分钟分辨率）。
+
+问题二要求在不依赖数值天气预报（NWP）的前提下，仅利用历史发电功率数据对未来进行预测。由于光伏发电具有显著的周期性和自相关性，本章的核心思路是构建\textbf{时间序列回归模型}，通过挖掘历史功率数据中的“时间滞后特征”和“滑动窗口统计特征”，来拟合未来的功率变化趋势。
+
+% --- 5.2 ---
+\subsection{Train/Test Split \& Protocol (训练/测试集划分)}
+为了验证模型在不同季节的泛化能力，我们严格遵照题目要求进行数据集划分：
+\begin{itemize}
+    \item \textbf{测试集 (Test Set)}：选取第 2、5、8、11 个月的最后一周数据（涵盖春夏秋冬）。
+    \item \textbf{训练集 (Training Set)}：除测试集以外的其余所有数据。
+\end{itemize}
+预测协议设置为滚动预测（Rolling Forecast）：利用过去 $N$ 天的历史数据作为窗口，预测未来 24 小时的数据。
+
+% --- 5.3 ---
+\subsection{Baseline Methods (基线方法对比)}
+在确定主模型之前，我们对比了传统的时序预测方法（如 ARIMA 和 LSTM）。
+\begin{itemize}
+    \item \textbf{ARIMA}：适合捕捉线性关系，但在处理光伏发电这种非平稳、具有突变特性的数据时表现欠佳。
+    \item \textbf{LSTM}：虽然能捕捉长短期记忆，但训练开销大，且在小样本下的过拟合风险较高。
+\end{itemize}
+因此，我们最终选择了基于树模型的集成学习方法作为本章的主预测模型。
+
+% --- 5.4 ---
+\subsection{Main Forecast Model (主预测模型: XGBoost)}
+
+\subsubsection{特征工程 (Feature Engineering)}
+为了从单一的“功率”时间序列中提取有效信息，我们构建了以下几类关键特征：
+\begin{itemize}
+    \item \textbf{时间滞后特征}：$P_{t-96}$（昨日此刻）、$P_{t-192}$（前日此刻）、$P_{t-672}$（上周此刻）。
+    \item \textbf{滑动窗口统计}：计算基于昨日数据的滑动平均值和标准差（窗口大小设为 4 和 96）。
+    \item \textbf{时间编码}：利用三角函数对时间进行周期性编码，保证 23:00 和 00:00 的连续性：
+    \begin{equation}
+        x_{hour\_sin} = \sin\left(\frac{2\pi h}{24}\right), \quad x_{hour\_cos} = \cos\left(\frac{2\pi h}{24}\right)
+    \end{equation}
+\end{itemize}
+
+\subsubsection{模型架构}
+本章选用 **XGBoost** (Extreme Gradient Boosting)。其目标函数由损失函数 $L$ 和正则化项 $\Omega$ 组成：
+\begin{equation}
+    Obj(\theta) = \sum_{i=1}^{n} L(y_i, \hat{y}_i) + \sum_{k=1}^{K} \Omega(f_k)
+\end{equation}
+我们使用均方根误差 (RMSE) 作为损失函数进行优化。
+
+% --- 5.5 ---
+\subsection{Accuracy Evaluation (精度评估)}
+根据题目要求，我们仅针对\textbf{白昼时段}计算评价指标。测试集上的误差统计如下表所示：
+
+\begin{table}[htbp]
+    \centering
+    \caption{各测试周指标汇总表}
+    \label{tab:result_metrics}
+    \begin{tabular}{lcl}
+        \toprule
+        \textbf{评价指标} & \textbf{数值} & \textbf{说明} \\
+        \midrule
+        均方根误差 (RMSE) & 0.0116 & 归一化后误差仅占装机容量的 1.16\% \\
+        平均绝对误差 (MAE) & 0.0360 & 反映预测值的平均偏差 \\
+        相关系数 (R) & 0.9955 & 预测曲线与实际曲线高度相关 \\
+        准确率 (CR) & 98.84\% & 模型整体预测准确度 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+% --- 5.6 ---
+\subsection{Error Pattern Diagnosis (误差诊断与可视化)}
+下图展示了预测结果与实际功率的对比：
+
+% 确保图片文件名 Question2_Result.png 存在
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{Question2_Result.png}
+    \caption{预测 vs 实际曲线 (2-3天典型例子)}
+    \label{fig:forecast_result}
+\end{figure}
+
+根据图 \ref{fig:forecast_result} 进行误差诊断分析：
+\begin{enumerate}
+    \item \textbf{趋势拟合}：模型准确捕捉到了每日光伏出力的“钟形”曲线特征。
+    \item \textbf{夜间归零}：通过物理约束修正，模型在夜间时段的预测值严格为 0。
+    \item \textbf{极值捕捉}：在天气相对稳定的情况下，模型对中午峰值的预测并未出现明显的“削峰”现象，说明仅依靠历史数据的时序规律即可实现高精度预测。
+\end{enumerate}
+
+% ==========================================
+% 6. Model III: Integrating NWP Data
+% ==========================================
+\section{Model III: 融入 NWP 的日前预测模型 (对应问题3)}
+
+\subsection{NWP Feature Engineering}
+(气温、辐射、云量等以及滞后/交互特征...)
+
+\subsection{NWP-fused Forecast Framework}
+(两条常见写法：A) 直接多特征预测; B) 先预测“理论可发/晴空指数”再还原功率...)
+
+\subsection{Improvement Verification}
+(与 Model II 同协议对比，给出提升幅度\%...)
+
+\subsection{Scenario Partition}
+(题目要求：若 NWP 提升有效，要给“场景划分方案并验证”...)
+
+\subsection{Discussion}
+(为什么在某些场景提升明显/不明显...)
+
+% ==========================================
+% 7. Model IV: NWP Downscaling
+% ==========================================
+\section{Model IV: NWP 空间降尺度与精度提升可行性 (对应问题4)}
+
+\subsection{Motivation}
+(NWP 网格尺度大于电站覆盖范围，可能导致偏差...)
+
+\subsection{Downscaling Methods}
+(至少两类对比：空间插值 vs 机器学习降尺度...)
+
+\subsection{Experimental Design}
+(在同一测试周、同一评价指标下对比...)
+
+\subsection{Results \& Feasibility Check}
+(是否提升？提升多少？在什么场景更有效？)
+
+\subsection{Reason Analysis}
+(若无提升：解释原因，如信息瓶颈/噪声放大/样本不足等...)
+
+% ==========================================
+% 8. Unified Comparison & Robustness
+% ==========================================
+\section{Unified Comparison \& Robustness (统一比较与鲁棒性)}
+
+\subsection{Model Comparison Matrix}
+(四个模块的优缺点、复杂度、可部署性对比...)
+
+\subsection{Sensitivity / Robustness}
+(对关键参数/特征扰动（云量、辐射、温度等）看输出变化...)
+
+\subsection{Generalization Notes}
+(迁移验证说明...)
+
+% ==========================================
+% 9. Strengths & Weaknesses
+% ==========================================
+\section{Strengths \& Weaknesses (模型优缺点)}
+\begin{itemize}
+    \item \textbf{Strengths}: 与题目 1-4 问逐条对齐...
+    \item \textbf{Weaknesses}: 诚实但给出可执行改进...
+\end{itemize}
+
+% ==========================================
+% 10. Conclusion & Memo
+% ==========================================
+\section{Conclusion \& Memo (结论与给业主的信)}
+
+\subsection{Conclusion}
+(用数字总结：哪套模型最好，哪些场景最可靠...)
+
+\subsection{Memo to Grid Operator / PV Plant}
+(用行动建议写：调度如何用你们的预测...)
+
+\end{document}
